@@ -7,7 +7,9 @@ export type GenerationSettingSection = { title: string; items: GenerationSetting
 const profileSteps: Record<SamplingProfileId, number> = {
   turbo_4: 4,
   turbo_8: 8,
+  spectrum_20: 20,
   spectrum: 30,
+  base_20: 20,
   base: 30,
 };
 

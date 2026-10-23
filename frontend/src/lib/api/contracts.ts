@@ -1,3 +1,5 @@
+import { MAX_SHORT_EDGE, MIN_SHORT_EDGE, resolutionId } from "../resolution";
+import { SAMPLING_PROFILE_IDS } from "../sampling";
 import type { GenerationMetadata, H3Specs, JobCreateResponse, JobProgress, JobStatus, JobStatusResponse } from "../../types";
 
 const jobStatuses = new Set<JobStatus>(["queued", "running", "completed", "failed", "expired", "cancelled"]);
@@ -46,7 +48,7 @@ function metadata(value: unknown): GenerationMetadata | undefined {
 
 export function parseSpecs(value: unknown): H3Specs {
   const source = record(value);
-  if (source.version !== "1.7") throw new Error(`Unsupported H3 spec version: ${String(source.version)}`);
+  if (source.version !== "1.8") throw new Error(`Unsupported H3 spec version: ${String(source.version)}`);
   const modes = record(source.modes);
   record(modes.frames);
   record(modes.references);
@@ -56,16 +58,15 @@ export function parseSpecs(value: unknown): H3Specs {
   if (!Array.isArray(output.loras)) throw new Error("The H3 API returned an invalid LoRA catalog.");
   const sampling = record(output.sampling);
   const profiles = record(sampling.profiles);
-  record(profiles.turbo_4);
-  record(profiles.turbo_8);
-  record(profiles.spectrum);
-  record(profiles.base);
-  record(output.seed);
+  for (const profile of SAMPLING_PROFILE_IDS) record(profiles[profile]);
+  const seed = record(output.seed);
+  if (typeof seed.min !== "number" || typeof seed.max !== "number") throw new Error("The H3 API returned an invalid seed range.");
   record(output.duration);
   const geometry = record(output.geometry);
   const resolutions = record(geometry.resolutions);
-  record(resolutions["480p"]);
-  record(resolutions["768p"]);
+  const { min, max, step } = record(geometry.resolution_range);
+  if (min !== MIN_SHORT_EDGE || max !== MAX_SHORT_EDGE || typeof step !== "number" || step <= 0) throw new Error("The H3 API returned an unsupported resolution range.");
+  for (let edge: number = MIN_SHORT_EDGE; edge <= MAX_SHORT_EDGE; edge += step) record(resolutions[resolutionId(edge)]);
   return source as unknown as H3Specs;
 }
 

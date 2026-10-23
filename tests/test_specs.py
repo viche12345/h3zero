@@ -6,7 +6,7 @@ from minimax_h3.specs import get_specs, native_canvas
 class SpecsTests(unittest.TestCase):
     def test_authoritative_capabilities_snapshot(self):
         specs = get_specs()
-        self.assertEqual(specs["version"], "1.7")
+        self.assertEqual(specs["version"], "1.8")
         self.assertTrue(specs["modes"]["references"]["available"])
         self.assertEqual(
             specs["modes"]["references"]["model"],
@@ -28,7 +28,7 @@ class SpecsTests(unittest.TestCase):
         self.assertEqual(sampling["default"], "turbo_4")
         self.assertEqual(
             list(sampling["profiles"]),
-            ["turbo_4", "turbo_8", "spectrum", "base"],
+            ["turbo_4", "turbo_8", "spectrum_20", "spectrum", "base_20", "base"],
         )
         turbo = sampling["profiles"]["turbo_4"]
         spectrum = sampling["profiles"]["spectrum"]
@@ -45,18 +45,23 @@ class SpecsTests(unittest.TestCase):
         self.assertTrue(spectrum["spectrum"])
         self.assertEqual(spectrum["method"], "MiniMax-H3 Base with Spectrum v0.2.16")
         self.assertEqual(spectrum["steps"], {"default": 30, "min": 30, "max": 30})
+        for fast_id, full_id in (("spectrum_20", "spectrum"), ("base_20", "base")):
+            fast = sampling["profiles"][fast_id]
+            full = sampling["profiles"][full_id]
+            self.assertEqual(fast["steps"], {"default": 20, "min": 20, "max": 20})
+            self.assertEqual(
+                {key: value for key, value in fast.items() if key not in {"label", "steps"}},
+                {key: value for key, value in full.items() if key not in {"label", "steps"}},
+            )
+        self.assertEqual(sampling["profiles"]["spectrum_20"]["label"], "Spectrum · 20 steps")
+        self.assertEqual(sampling["profiles"]["base_20"]["label"], "Base · 20 steps")
         self.assertEqual(
             specs["output"]["attention"],
             {"backend": "comfy_kitchen", "version": "0.2.31", "scope": "global"},
         )
         self.assertEqual(
-            specs["output"]["seed"]["options"],
-            [
-                {"id": "random", "label": "Random", "value": None},
-                {"id": "42", "label": "42", "value": 42},
-                {"id": "106", "label": "106", "value": 106},
-                {"id": "99", "label": "99", "value": 99},
-            ],
+            specs["output"]["seed"],
+            {"default": "random", "min": 0, "max": 2**53 - 1},
         )
 
     def test_native_aspects_and_duration_grid(self):
@@ -79,6 +84,30 @@ class SpecsTests(unittest.TestCase):
             ],
         )
         self.assertTrue(resolutions["768p"]["recommended"])
+        self.assertEqual(
+            specs["output"]["geometry"]["resolution_range"],
+            {"min": 480, "max": 768, "step": 32},
+        )
+        self.assertEqual(list(resolutions), [f"{edge}p" for edge in range(480, 769, 32)])
+        self.assertEqual(resolutions["480p"]["max_pixels"], 480 * 864)
+        self.assertEqual(resolutions["768p"]["max_pixels"], 768 * 1344)
+        self.assertEqual(
+            [resolution_id for resolution_id, profile in resolutions.items() if profile["recommended"]],
+            ["768p"],
+        )
+        for resolution_id, profile in resolutions.items():
+            for preset in profile["native_aspects"]:
+                self.assertEqual(min(preset["width"], preset["height"]), profile["short_edge"], resolution_id)
+                self.assertEqual(preset["width"] % 32, 0, resolution_id)
+                self.assertEqual(preset["height"] % 32, 0, resolution_id)
+                self.assertLessEqual(preset["width"] * preset["height"], profile["max_pixels"])
+        self.assertEqual(
+            resolutions["608p"]["native_aspects"],
+            [
+                {"id": "9:16", "width": 608, "height": 1088},
+                {"id": "16:9", "width": 1088, "height": 608},
+            ],
+        )
         options = specs["output"]["duration"]["options"]
         self.assertEqual([item["requested_seconds"] for item in options], list(range(5, 16)))
         self.assertEqual(options[0]["frames"], 124)
@@ -86,6 +115,11 @@ class SpecsTests(unittest.TestCase):
         self.assertNotIn("experimental", specs["output"]["duration"])
         self.assertEqual(native_canvas(1920, 1080), (864, 480))
         self.assertEqual(native_canvas(1920, 1080, "768p"), (1344, 768))
+        self.assertEqual(native_canvas(1920, 1080, "608p"), (1088, 608))
+        self.assertEqual(native_canvas(1080, 1920, "608p"), (608, 1088))
+        for invalid in ("500p", "448p", "800p", "608"):
+            with self.assertRaisesRegex(ValueError, "resolution must be 480p to 768p"):
+                native_canvas(1920, 1080, invalid)
 
 
 if __name__ == "__main__":

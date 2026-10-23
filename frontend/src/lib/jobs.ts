@@ -1,5 +1,5 @@
 import type { ComposerDraft, Job, JobCreateResponse } from "../types";
-import { isTurboProfile, samplingProfileId } from "./sampling";
+import { isTurboProfile, samplingProfileId, seedChoice } from "./sampling";
 
 export type JobBatch = { id: string; jobs: Job[]; active: boolean; createdAt: number };
 type PendingBatch = { id: string; index: number; size: number; createdAt: number };
@@ -33,7 +33,7 @@ export function pendingJob(response: JobCreateResponse, draft: ComposerDraft, ba
   return {
     id: response.id, mode: draft.mode, prompt: draft.prompt.trim(), createdAt: now, updatedAt: now,
     status: response.status, duration: draft.duration, aspect: draft.aspect,
-    turbo: isTurboProfile(samplingProfile), samplingProfile, seed: "random", resolution: "480p", loras: draft.loras ?? {},
+    turbo: isTurboProfile(samplingProfile), samplingProfile, seed: seedChoice(draft), resolution: draft.resolution ?? "480p", loras: draft.loras ?? {},
     displayAspect: source?.width && source.height ? source.width / source.height : undefined,
     inputAssetIds,
     firstFrameId: draft.mode === "frames" ? draft.firstFrame?.id : undefined,

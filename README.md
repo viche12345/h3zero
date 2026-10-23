@@ -9,7 +9,7 @@ on Modal—with native audio, multimodal references, and quality-mode alternativ
 
 One-command deployment · Local-first results · Cloud-synced favorites
 
-480p output · Landscape and portrait · Desktop and mobile
+480p–768p output · Landscape and portrait · Desktop and mobile
 
 ## Get started
 
@@ -39,9 +39,17 @@ web => https://your-workspace--minimax-h3-web.modal.run
 The composer offers one sampling-profile dropdown for both frame and reference
 generation: the four-step and eight-step
 [LightX2V MiniMax-H3 Turbo LoRAs](https://huggingface.co/lightx2v/Minimax-h3-Turbo),
-[Spectrum](https://github.com/xmarre/ComfyUI-Spectrum-MiniMax-H3) at 30 steps,
-and the original Base workflow at 30 steps. All four options generate at 480p
-with a random seed; resolution and seed controls are intentionally omitted.
+[Spectrum](https://github.com/xmarre/ComfyUI-Spectrum-MiniMax-H3) at 20 or 30
+steps, and the original Base workflow at 20 or 30 steps. The 20-step versions
+trade some detail for faster sampling.
+
+The composer also has a resolution slider and a seed control. The slider sets
+the short edge from 480p to 768p in 32-pixel steps; 768p renders about 2.5
+times as many pixels per frame as 480p, so higher resolutions take longer and
+cost more GPU time. The seed is random by default. A fixed seed repeats a result
+with the same settings, and batches add 1 to the seed for each additional video.
+Remixing a generation restores its seed and resolution.
+
 Every profile uses Comfy Kitchen INT8 attention globally. Spectrum remains an
 additional transformer-forecasting layer only for the Spectrum profile.
 
@@ -109,7 +117,8 @@ deployment URL and sync name can open that collection.
 
 The same public URL serves H3Zero and its browser API. Submit, poll, download,
 cancel, and delete jobs without a second service. Send `sampling_profile` as
-`turbo_4`, `turbo_8`, `spectrum`, or `base`; omitted values default to
+`turbo_4`, `turbo_8`, `spectrum_20`, `spectrum`, `base_20`, or `base`; omitted
+values default to
 `turbo_4`.
 
 See the [browser API guide](docs/api.md) for routes and curl examples.

@@ -3,9 +3,9 @@ import type { JSONContent } from "@tiptap/core";
 export type GenerationMode = "frames" | "references";
 export type AspectId = "9:16" | "16:9";
 export type GenerationCount = 1 | 2 | 3;
-export type SamplingProfileId = "turbo_4" | "turbo_8" | "spectrum" | "base";
-export type SeedChoice = "random" | 42 | 106 | 99;
-export type ResolutionId = "480p" | "768p";
+export type SamplingProfileId = "turbo_4" | "turbo_8" | "spectrum_20" | "spectrum" | "base_20" | "base";
+export type SeedChoice = "random" | number;
+export type ResolutionId = `${number}p`;
 export type MediaKind = "image" | "video" | "audio" | "file";
 export type PromptDocument = JSONContent;
 
@@ -112,7 +112,7 @@ export interface SamplingProfile {
 }
 
 export interface H3Specs {
-  version: "1.7";
+  version: "1.8";
   modes: {
     frames: FramesModeSpec;
     references: ReferencesModeSpec;
@@ -126,7 +126,8 @@ export interface H3Specs {
     };
     seed: {
       default: "random";
-      options: Array<{ id: string; label: string; value: number | null }>;
+      min: number;
+      max: number;
     };
     duration: {
       default_seconds: number;
@@ -138,6 +139,7 @@ export interface H3Specs {
       max_pixels: number;
       native_aspects: Array<{ id: AspectId; width: number; height: number }>;
       default_resolution: ResolutionId;
+      resolution_range: { min: number; max: number; step: number };
       resolutions: Record<ResolutionId, {
         label: string;
         short_edge: number;

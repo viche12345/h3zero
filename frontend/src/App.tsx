@@ -15,6 +15,7 @@ import { describeFavoriteAssets } from "./lib/favorites";
 import { loadGeneratedVideoBlob, removeGeneratedVideo } from "./lib/generatedVideos";
 import { readCloudSyncUsername, writeCloudSyncUsername } from "./lib/cloudSync";
 import { pendingJob, uploadingJob } from "./lib/jobs";
+import { batchSeed, seedChoice } from "./lib/sampling";
 import type { H3Specs, Job } from "./types";
 
 const AUTOPLAY_STORAGE_KEY = "h3zero:autoplay";
@@ -67,8 +68,11 @@ export default function App() {
     try {
       const submittedDraft = drafts.activeDraft;
       const batch = { id: crypto.randomUUID(), size: submittedDraft.generationCount, createdAt: Date.now() };
-      const optimisticJobs = Array.from({ length: batch.size }, (_, index) => (
-        uploadingJob(`upload:${batch.id}:${index}`, submittedDraft, { ...batch, index })
+      const memberDrafts = Array.from({ length: batch.size }, (_, index) => (
+        { ...submittedDraft, seed: batchSeed(seedChoice(submittedDraft), index) }
+      ));
+      const optimisticJobs = memberDrafts.map((memberDraft, index) => (
+        uploadingJob(`upload:${batch.id}:${index}`, memberDraft, { ...batch, index })
       ));
       addJobs(optimisticJobs);
       drafts.resetActiveDraft();
@@ -76,8 +80,8 @@ export default function App() {
 
       const results = await Promise.allSettled(optimisticJobs.map(async (optimistic, index) => {
         try {
-          const response = await createJob(submittedDraft, specs);
-          replaceJob(optimistic.id, pendingJob(response, submittedDraft, { ...batch, index }));
+          const response = await createJob(memberDrafts[index], specs);
+          replaceJob(optimistic.id, pendingJob(response, memberDrafts[index], { ...batch, index }));
           return response;
         } catch (error) {
           updateJob(optimistic.id, {

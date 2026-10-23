@@ -519,6 +519,12 @@ class GatewayTests(unittest.TestCase):
             (spectrum["turbo"], spectrum["steps"], spectrum["seed"]),
             (False, 30, 106),
         )
+        for profile_id in ("spectrum_20", "base_20"):
+            fast = parse_config("test", f'{{"sampling_profile":"{profile_id}"}}')
+            self.assertEqual(
+                (fast["sampling_profile"], fast["turbo"], fast["steps"]),
+                (profile_id, False, 20),
+            )
         high_resolution = parse_config(
             "test",
             '{"resolution":"768p","width":1344,"height":768}',
@@ -527,14 +533,23 @@ class GatewayTests(unittest.TestCase):
             (high_resolution["resolution"], high_resolution["width"], high_resolution["height"]),
             ("768p", 1344, 768),
         )
+        mid_resolution = parse_config(
+            "test",
+            '{"resolution":"608p","width":1088,"height":608}',
+        )
+        self.assertEqual(
+            (mid_resolution["resolution"], mid_resolution["width"], mid_resolution["height"]),
+            ("608p", 1088, 608),
+        )
         with self.assertRaisesRegex(ValueError, "turbo conflicts"):
             parse_config("test", '{"sampling_profile":"spectrum","turbo":true}')
         with self.assertRaisesRegex(ValueError, "sampling_profile must be one of"):
             parse_config("test", '{"sampling_profile":"unknown"}')
         with self.assertRaisesRegex(ValueError, "turbo must be a boolean"):
             parse_config("test", '{"turbo": "no"}')
-        with self.assertRaisesRegex(ValueError, "resolution must be one of"):
-            parse_config("test", '{"resolution":"1080p"}')
+        for invalid in ("1080p", "500p"):
+            with self.assertRaisesRegex(ValueError, "resolution must be 480p to 768p"):
+                parse_config("test", f'{{"resolution":"{invalid}"}}')
         with self.assertRaisesRegex(ValueError, "unknown or unavailable LoRAs"):
             parse_config("test", '{"loras": {"not-configured": 1.0}}')
         response = self.client.post(

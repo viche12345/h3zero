@@ -20,6 +20,7 @@ from minimax_h3 import hf
 from minimax_h3.loras import active_loras, download_specs, resolve_lora_strengths
 from minimax_h3.progress import progress_from_comfy_event
 from minimax_h3.specs import (
+    SEED_MAX,
     SPECTRUM_VERSION,
     TURBO_4_LORA,
     TURBO_8_LORA,
@@ -422,7 +423,7 @@ class H3Service:
             raise ValueError("references mode does not accept keyframes")
         if mode == "references" and not references:
             raise ValueError("references mode requires staged references")
-        actual_seed = seed if seed is not None else secrets.randbelow(2**63)
+        actual_seed = seed if seed is not None else secrets.randbelow(SEED_MAX + 1)
         output_stem = uuid.uuid4().hex
         local_inputs: list[str] = []
         generated: str | None = None

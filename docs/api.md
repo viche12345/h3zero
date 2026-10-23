@@ -4,12 +4,13 @@ The deployed `https://...modal.run` URL serves H3Zero and the same-origin API.
 The endpoint is public and does not require a Modal or Hugging Face API key.
 Polling, static files, and video downloads are CPU-only.
 
-Both generation modes expose the same four sampling profiles: LightX2V Turbo
-at four or eight `res_multistep` / `simple` steps, Spectrum at 30 steps, and
-Base at 30 steps. H3Zero submits every profile at 480p with a random seed and
-does not expose resolution or seed controls. `/api/specs` reports the pinned
-files and exact settings. Comfy Kitchen INT8 attention is the global attention
-backend; Spectrum adds transformer forecasting only to the `spectrum` profile.
+Both generation modes expose the same six sampling profiles: LightX2V Turbo
+at four or eight `res_multistep` / `simple` steps, Spectrum at 20 or 30 steps,
+and Base at 20 or 30 steps. H3Zero lets the user choose a resolution from 480p
+to 768p and a random or fixed seed. `/api/specs` reports the pinned files and
+exact settings. Comfy Kitchen INT8 attention is the global attention backend;
+Spectrum adds transformer forecasting only to the `spectrum` and `spectrum_20`
+profiles.
 
 Copy the URL printed beside `web =>` after `npm run setup`, then set it for the
 curl examples in your current terminal:
@@ -49,9 +50,20 @@ deployed H3Zero and `npm run generate` do not use it.
 `prompt` is required. `config` is a JSON string. First and last frames accept
 PNG, JPEG, or WebP files up to 20 MiB.
 
-Set `sampling_profile` to `turbo_4`, `turbo_8`, `spectrum`, or `base`. It
-defaults to `turbo_4`. The production composer always uses a random seed and a
-480p canvas; native 16:9 output is 864×480 and portrait output is 480×864.
+Set `sampling_profile` to `turbo_4`, `turbo_8`, `spectrum_20`, `spectrum`,
+`base_20`, or `base`. It defaults to `turbo_4`.
+
+Set `resolution` to the output's short edge, from `480p` (the default) to
+`768p` in 32-pixel steps (`480p`, `512p`, `544p`, … `768p`). Without frames,
+`width` and `height` must match that resolution's native preset, listed under
+`output.geometry.resolutions` in `/api/specs`: for example 864×480 or 480×864
+at 480p, 1088×608 or 608×1088 at 608p, and 1344×768 or 768×1344 at 768p.
+
+Set `seed` to an integer to repeat a result, or omit it or send `null` for a
+random seed. The API accepts any unsigned 64-bit seed. Random seeds, and seeds
+entered in H3Zero, stay within `0` to `2^53 - 1` (`output.seed.max` in
+`/api/specs`) so browsers can show and reuse them exactly.
+
 The API accepts any positive integer `steps` value; profile defaults are UI
 choices rather than worker-side restrictions.
 

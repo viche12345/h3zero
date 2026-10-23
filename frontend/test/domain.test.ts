@@ -10,7 +10,8 @@ import { buildReferenceInsertion } from "../src/lib/promptRecipes";
 import { describeFavoriteAssets, mergeFavoriteSnapshot, parseFavoriteSnapshot } from "../src/lib/favorites";
 import { normalizeCloudSyncUsername } from "../src/lib/cloudSync";
 import { generationSettingSections } from "../src/lib/generationSettings";
-import { samplingProfileId } from "../src/lib/sampling";
+import { resolutionChoice } from "../src/lib/resolution";
+import { batchSeed, isSeed, randomSeed, samplingProfileId, seedChoice } from "../src/lib/sampling";
 import type { Job } from "../src/types";
 import { emptyFramesDraft, emptyReferencesDraft } from "../src/lib/storage/draftRepository";
 import { asset } from "./fixtures";
@@ -101,9 +102,26 @@ test("new drafts default to two generations", () => {
 });
 
 test("remix profile restoration preserves every explicit sampling profile", () => {
-  for (const profile of ["turbo_4", "turbo_8", "spectrum", "base"] as const) {
+  for (const profile of ["turbo_4", "turbo_8", "spectrum_20", "spectrum", "base_20", "base"] as const) {
     assert.equal(samplingProfileId({ samplingProfile: profile, turbo: profile.startsWith("turbo_") }), profile);
   }
+});
+
+test("fixed-seed batches use consecutive seeds", () => {
+  assert.deepEqual([0, 1, 2].map((index) => batchSeed(41, index)), [41, 42, 43]);
+  assert.deepEqual([0, 1].map((index) => batchSeed("random", index)), ["random", "random"]);
+  assert.equal(batchSeed(Number.MAX_SAFE_INTEGER, 1), 0);
+});
+
+test("resolutions accept 480p to 768p in 32 px steps", () => {
+  for (const value of ["480p", "512p", "608p", "768p"]) assert.equal(resolutionChoice(value), value);
+  for (const value of ["448p", "500p", "800p", "608", 608, null]) assert.equal(resolutionChoice(value), "480p");
+});
+
+test("custom seeds must be safe non-negative integers", () => {
+  assert.equal(seedChoice({ seed: 123 }), 123);
+  for (const seed of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1, Number.NaN]) assert.equal(seedChoice({ seed }), "random");
+  for (let index = 0; index < 20; index += 1) assert.ok(isSeed(randomSeed()));
 });
 
 test("generation settings expose resolved metadata with the prompt last", () => {

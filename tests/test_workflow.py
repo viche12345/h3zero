@@ -110,6 +110,29 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(spectrum["scheduler"]["inputs"]["steps"], 30)
         self.assertEqual(spectrum["scheduler"]["inputs"]["model"], ["spectrum", 0])
 
+        spectrum_20 = build_frames_workflow(
+            prompt="Spectrum comparison.",
+            width=864,
+            height=480,
+            duration_seconds=5,
+            seed=106,
+            sampling_profile="spectrum_20",
+        )
+        self.assertEqual(spectrum_20["spectrum"]["class_type"], "SpectrumApplyMiniMaxH3")
+        self.assertEqual(spectrum_20["scheduler"]["inputs"]["steps"], 20)
+
+        base_20 = build_frames_workflow(
+            prompt="Base comparison.",
+            width=864,
+            height=480,
+            duration_seconds=5,
+            seed=106,
+            sampling_profile="base_20",
+        )
+        self.assertNotIn("spectrum", base_20)
+        self.assertNotIn("turbo_lora", base_20)
+        self.assertEqual(base_20["scheduler"]["inputs"]["steps"], 20)
+
     def test_rejects_oversized_canvas(self):
         with self.assertRaisesRegex(ValueError, "must not exceed"):
             build_frames_workflow(
@@ -134,6 +157,29 @@ class WorkflowTests(unittest.TestCase):
             (workflow["conditioning"]["inputs"]["width"], workflow["conditioning"]["inputs"]["height"]),
             (1344, 768),
         )
+
+    def test_accepts_intermediate_resolution_canvas(self):
+        workflow = build_frames_workflow(
+            prompt="Mid resolution",
+            width=608,
+            height=1088,
+            duration_seconds=5,
+            seed=42,
+            resolution="608p",
+        )
+        self.assertEqual(
+            (workflow["conditioning"]["inputs"]["width"], workflow["conditioning"]["inputs"]["height"]),
+            (608, 1088),
+        )
+        with self.assertRaisesRegex(ValueError, "must not exceed"):
+            build_frames_workflow(
+                prompt="Too large for 608p",
+                width=1344,
+                height=768,
+                duration_seconds=5,
+                seed=42,
+                resolution="608p",
+            )
 
     def test_rejects_four_second_compatibility_duration(self):
         with self.assertRaisesRegex(ValueError, "between 5 and 15"):

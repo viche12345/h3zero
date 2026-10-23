@@ -12,10 +12,11 @@ FPS = 24
 CANVAS_MULTIPLE = 32
 BASE_SHORT_EDGE = 480
 MAX_PIXELS = 768 * 1344
-SPEC_VERSION = "1.7"
+SPEC_VERSION = "1.8"
 BASE_MIN_STEPS = 30
 BASE_STEPS = 30
 BASE_MAX_STEPS = 30
+BASE_FAST_STEPS = 20
 BASE_SAMPLER = "res_multistep"
 BASE_SCHEDULER = "simple"
 TURBO_4_LORA = "minimax_h3_fl2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors"
@@ -29,11 +30,18 @@ TURBO_MAX_STEPS = 4
 TURBO_SAMPLER = "res_multistep"
 TURBO_SCHEDULER = "simple"
 DEFAULT_SAMPLING_PROFILE = "turbo_4"
-SAMPLING_PROFILE_IDS = ("turbo_4", "turbo_8", "spectrum", "base")
+SAMPLING_PROFILE_IDS = ("turbo_4", "turbo_8", "spectrum_20", "spectrum", "base_20", "base")
 PUBLIC_SAMPLING_PROFILE_IDS = SAMPLING_PROFILE_IDS
-SEED_OPTIONS = (None, 42, 106, 99)
+# Random and browser-entered seeds stay within JavaScript's exact integer range.
+SEED_MAX = 2**53 - 1
+MIN_SHORT_EDGE = 480
+MAX_SHORT_EDGE = 768
+SHORT_EDGE_STEP = CANVAS_MULTIPLE
+RECOMMENDED_SHORT_EDGE = 768
 DEFAULT_RESOLUTION = "480p"
-RESOLUTION_IDS = ("480p", "768p")
+RESOLUTION_IDS = tuple(
+    f"{edge}p" for edge in range(MIN_SHORT_EDGE, MAX_SHORT_EDGE + 1, SHORT_EDGE_STEP)
+)
 
 SAMPLING_PROFILES = {
     "turbo_4": {
@@ -89,6 +97,16 @@ SAMPLING_PROFILES = {
         "low_vram": None,
     },
 }
+SAMPLING_PROFILES["spectrum_20"] = {
+    **SAMPLING_PROFILES["spectrum"],
+    "label": f"Spectrum · {BASE_FAST_STEPS} steps",
+    "steps": {"default": BASE_FAST_STEPS, "min": BASE_FAST_STEPS, "max": BASE_FAST_STEPS},
+}
+SAMPLING_PROFILES["base_20"] = {
+    **SAMPLING_PROFILES["base"],
+    "label": f"Base · {BASE_FAST_STEPS} steps",
+    "steps": {"default": BASE_FAST_STEPS, "min": BASE_FAST_STEPS, "max": BASE_FAST_STEPS},
+}
 
 
 def resolve_sampling_profile(
@@ -132,19 +150,21 @@ ASPECT_RATIOS = (
     ("16:9", 16, 9),
 )
 
+def _resolution_profile(short_edge: int) -> dict:
+    """Cap each short edge at its nearest 16:9 canvas, within H3's pixel limit."""
+    long_edge = round(short_edge * 16 / 9 / CANVAS_MULTIPLE) * CANVAS_MULTIPLE
+    recommended = short_edge == RECOMMENDED_SHORT_EDGE
+    return {
+        "label": f"{short_edge}p (recommended)" if recommended else f"{short_edge}p",
+        "short_edge": short_edge,
+        "max_pixels": min(short_edge * long_edge, MAX_PIXELS),
+        "recommended": recommended,
+    }
+
+
 RESOLUTION_PROFILES = {
-    "480p": {
-        "label": "480p",
-        "short_edge": 480,
-        "max_pixels": 480 * 864,
-        "recommended": False,
-    },
-    "768p": {
-        "label": "768p (recommended)",
-        "short_edge": 768,
-        "max_pixels": 768 * 1344,
-        "recommended": True,
-    },
+    resolution_id: _resolution_profile(int(resolution_id[:-1]))
+    for resolution_id in RESOLUTION_IDS
 }
 
 
@@ -157,7 +177,10 @@ def aligned_frame_count(duration_seconds: float) -> int:
 def resolve_resolution(resolution: str | None = None) -> tuple[str, dict]:
     resolution_id = resolution or DEFAULT_RESOLUTION
     if not isinstance(resolution_id, str) or resolution_id not in RESOLUTION_PROFILES:
-        raise ValueError(f"resolution must be one of {', '.join(RESOLUTION_IDS)}")
+        raise ValueError(
+            f"resolution must be {RESOLUTION_IDS[0]} to {RESOLUTION_IDS[-1]} "
+            f"in {SHORT_EDGE_STEP}-pixel steps"
+        )
     return resolution_id, RESOLUTION_PROFILES[resolution_id]
 
 
@@ -301,14 +324,8 @@ _SPECS = {
         },
         "seed": {
             "default": "random",
-            "options": [
-                {
-                    "id": "random" if value is None else str(value),
-                    "label": "Random" if value is None else str(value),
-                    "value": value,
-                }
-                for value in SEED_OPTIONS
-            ],
+            "min": 0,
+            "max": SEED_MAX,
         },
         "audio": {
             "native": True,
@@ -326,6 +343,11 @@ _SPECS = {
             "max_pixels": RESOLUTION_PROFILES[DEFAULT_RESOLUTION]["max_pixels"],
             "native_aspects": aspect_presets(),
             "default_resolution": DEFAULT_RESOLUTION,
+            "resolution_range": {
+                "min": MIN_SHORT_EDGE,
+                "max": MAX_SHORT_EDGE,
+                "step": SHORT_EDGE_STEP,
+            },
             "resolutions": {
                 resolution_id: {
                     **profile,

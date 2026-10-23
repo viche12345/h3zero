@@ -82,7 +82,7 @@ function JobCard({ job, autoplayEnabled, onPlaybackReady, favoritePending, onFav
   const failed = job.status === "failed" || job.status === "expired" || job.status === "cancelled";
   const progress = job.progress?.percent;
   const samplingProfile = job.metadata?.sampling_profile ?? job.samplingProfile ?? (job.turbo ? "turbo_4" : "spectrum");
-  const accelerated = samplingProfile !== "base";
+  const accelerated = samplingProfile !== "base" && samplingProfile !== "base_20";
   const samplingLabel = profileLabel(samplingProfile);
   const ratio = aspectNumber(job);
   const style = {
