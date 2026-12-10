@@ -65,7 +65,8 @@ def maintain_outputs():
     removed_progress = 0
     try:
         for key in list(progress_store.keys()):
-            if isinstance(key, str) and key not in live_job_ids:
+            # Preview entries are keyed "<job_id>:preview".
+            if isinstance(key, str) and key.split(":", 1)[0] not in live_job_ids:
                 progress_store.pop(key)
                 removed_progress += 1
     except Exception as exc:

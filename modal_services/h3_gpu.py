@@ -18,7 +18,7 @@ import modal
 from minimax_h3 import comfy as comfy_client
 from minimax_h3 import hf
 from minimax_h3.loras import active_loras, download_specs, resolve_lora_strengths
-from minimax_h3.progress import progress_from_comfy_event
+from minimax_h3.progress import preview_from_comfy_event, progress_from_comfy_event
 from minimax_h3.specs import (
     SEED_MAX,
     SPECTRUM_VERSION,
@@ -46,6 +46,7 @@ from minimax_h3.config import (
 from minimax_h3.workflow import (
     AUDIO_VAE,
     FRAME_DIFFUSION_MODEL,
+    PREVIEW_TAE,
     REFERENCE_CONDITIONING_DIFFUSION_MODEL,
     REFERENCE_DIFFUSION_MODEL,
     TEXT_ENCODER,
@@ -64,6 +65,11 @@ TURBO_REVISION = "e6346777701aa2b64d42ed058cdd71ae00e7cd52"
 TURBO_REPO = "lightx2v/Minimax-h3-Turbo"
 SPECTRUM_COMMIT = "567768f0de500ffbaf404dd9527c7a537819f7cd"
 SPECTRUM_REPO = "https://github.com/xmarre/ComfyUI-Spectrum-MiniMax-H3.git"
+KJNODES_COMMIT = "2a64f592a9b27166642527dd42f759bc73431286"
+KJNODES_REPO = "https://github.com/kijai/ComfyUI-KJNodes.git"
+KJNODES_DIR = "/root/comfy/ComfyUI/custom_nodes/ComfyUI-KJNodes"
+PREVIEW_TAE_REPO = "Kijai/MiniMax-H3-TAE"
+PREVIEW_TAE_REVISION = "9a16ba2"
 
 MODEL_DOWNLOADS = [
     (
@@ -117,6 +123,13 @@ MODEL_DOWNLOADS = [
         TURBO_8_LORA,
         TURBO_REVISION,
     ),
+    (
+        PREVIEW_TAE_REPO,
+        f"vae_approx/{PREVIEW_TAE}",
+        "vae_approx",
+        PREVIEW_TAE,
+        PREVIEW_TAE_REVISION,
+    ),
 ] + download_specs()
 
 model_volume = modal.Volume.from_name(MODEL_VOLUME_NAME, create_if_missing=True)
@@ -157,6 +170,13 @@ comfy_image = (
         f"fetch --depth 1 origin {SPECTRUM_COMMIT}",
         "git -C /root/comfy/ComfyUI/custom_nodes/ComfyUI-Spectrum-MiniMax-H3 "
         f"checkout --detach {SPECTRUM_COMMIT}",
+    )
+    .run_commands(
+        f"git init {KJNODES_DIR}",
+        f"git -C {KJNODES_DIR} remote add origin {KJNODES_REPO}",
+        f"git -C {KJNODES_DIR} fetch --depth 1 origin {KJNODES_COMMIT}",
+        f"git -C {KJNODES_DIR} checkout --detach {KJNODES_COMMIT}",
+        f"python -m pip install -r {KJNODES_DIR}/requirements.txt",
     )
     .pip_install(
         f"torch=={PYTORCH_VERSION}",
@@ -312,6 +332,7 @@ class H3Service:
         message: str,
         *,
         percent: float | None = None,
+        preview: dict | None = None,
     ) -> dict | None:
         if job_id is None:
             return None
@@ -322,18 +343,42 @@ class H3Service:
         }
         if percent is not None:
             progress["percent"] = max(0.0, min(1.0, float(percent)))
+        if preview is not None:
+            progress["preview"] = preview
         progress_store.put(job_id, progress)
         return progress
 
+    def _clear_preview(self, job_id: str | None) -> None:
+        if job_id is None:
+            return
+        try:
+            progress_store.pop(jobs.preview_key(job_id))
+        except Exception:
+            pass
+
     def _progress_handler(self, job_id: str | None):
-        last = {"signature": None, "sampling_started": False}
+        last = {
+            "signature": None,
+            "sampling_started": False,
+            "update": None,
+            "preview": None,
+        }
 
         def publish(phase: str, message: str, percent: float | None = None) -> None:
-            signature = (phase, message, None if percent is None else round(percent, 6))
+            preview = last["preview"]
+            signature = (
+                phase,
+                message,
+                None if percent is None else round(percent, 6),
+                preview and preview["step"],
+            )
             if signature == last["signature"]:
                 return
             last["signature"] = signature
-            progress = self._put_progress(job_id, phase, message, percent=percent)
+            last["update"] = (phase, message, percent)
+            progress = self._put_progress(
+                job_id, phase, message, percent=percent, preview=preview
+            )
             if phase == "sampling" and not last["sampling_started"]:
                 last["sampling_started"] = True
                 if job_id is not None and progress is not None:
@@ -349,6 +394,19 @@ class H3Service:
                         pass
 
         def on_event(event: str, data: dict) -> None:
+            preview = preview_from_comfy_event(event, data)
+            if preview and job_id is not None:
+                try:
+                    # Bytes live under their own key so polling stays small.
+                    progress_store.put(jobs.preview_key(job_id), preview)
+                except Exception as exc:
+                    print(f"Could not store sampling preview: {exc}", flush=True)
+                    return
+                last["preview"] = {
+                    key: preview[key] for key in ("mime", "step", "total")
+                }
+                publish(*(last["update"] or ("sampling", "Generating video and audio", None)))
+                return
             update = progress_from_comfy_event(event, data)
             if update:
                 publish(
@@ -555,6 +613,7 @@ class H3Service:
                 shutil.copyfile(generated, destination)
                 metadata["bytes"] = destination.stat().st_size
                 completed_progress = self._put_progress(job_id, "done", "Video ready")
+                self._clear_preview(job_id)
                 jobs.update_job(
                     job_id,
                     status="completed",
@@ -571,6 +630,7 @@ class H3Service:
             if persist_output and job_id is not None:
                 try:
                     failed_progress = self._put_progress(job_id, "error", "Generation failed")
+                    self._clear_preview(job_id)
                     self._update_persisted_job(
                         job_id,
                         "failed",

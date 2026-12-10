@@ -36,6 +36,7 @@ deployed H3Zero and `npm run generate` do not use it.
 | `GET` | `/api/specs` | Versioned model and upload limits |
 | `POST` | `/api/jobs` | Submit a multipart job |
 | `GET` | `/api/jobs/{id}` | Read status and progress |
+| `GET` | `/api/jobs/{id}/preview` | Latest animated sampling preview (MP4, WebP, or JPEG) while a job samples; `progress.preview.url` names it |
 | `GET` | `/api/jobs/{id}/video` | Stream the completed MP4 |
 | `POST` | `/api/jobs/{id}/acknowledge` | Release a completed result after durable browser caching |
 | `DELETE` | `/api/jobs/{id}` | Cancel and delete a job |

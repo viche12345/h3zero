@@ -1,6 +1,6 @@
 import { MAX_SHORT_EDGE, MIN_SHORT_EDGE, resolutionId } from "../resolution";
 import { SAMPLING_PROFILE_IDS } from "../sampling";
-import type { GenerationMetadata, H3Specs, JobCreateResponse, JobProgress, JobStatus, JobStatusResponse } from "../../types";
+import type { GenerationMetadata, H3Specs, JobCreateResponse, JobPreview, JobProgress, JobStatus, JobStatusResponse } from "../../types";
 
 const jobStatuses = new Set<JobStatus>(["queued", "running", "completed", "failed", "expired", "cancelled"]);
 
@@ -37,7 +37,15 @@ function progress(value: unknown): JobProgress | undefined {
     message: typeof source.message === "string" ? source.message : "H3 is working",
     updatedAt: updatedAt * (updatedAt < 10_000_000_000 ? 1000 : 1),
     percent: typeof source.percent === "number" ? Math.max(0, Math.min(1, source.percent)) : undefined,
+    preview: preview(source.preview),
   };
+}
+
+function preview(value: unknown): JobPreview | undefined {
+  if (value == null || typeof value !== "object") return undefined;
+  const { url, mime, step } = value as Record<string, unknown>;
+  if (typeof url !== "string" || !url.startsWith("/api/") || typeof mime !== "string" || typeof step !== "number") return undefined;
+  return { url, mime, step };
 }
 
 function metadata(value: unknown): GenerationMetadata | undefined {

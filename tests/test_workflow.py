@@ -61,7 +61,19 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(workflow["scheduler"]["inputs"]["steps"], 4)
         self.assertEqual(workflow["scheduler"]["inputs"]["scheduler"], "simple")
         self.assertEqual(workflow["scheduler"]["inputs"]["model"], ["turbo_lora", 0])
-        self.assertEqual(workflow["guider"]["inputs"]["model"], ["turbo_lora", 0])
+        self.assertEqual(workflow["guider"]["inputs"]["model"], ["preview", 0])
+        self.assertEqual(workflow["preview"], {
+            "class_type": "ModelPreviewOverrideKJ",
+            "inputs": {
+                "model": ["turbo_lora", 0],
+                "max_resolution": 512,
+                "jpeg_quality": 80,
+                "suppress_default_preview": True,
+                "preview_frames": 124,
+                "preview_fps": 12,
+                "tiny_vae": "taeh3.safetensors",
+            },
+        })
 
     def test_optional_keyframes_add_load_nodes(self):
         workflow = build_frames_workflow(
@@ -296,7 +308,7 @@ class WorkflowTests(unittest.TestCase):
         })
         self.assertEqual(workflow["scheduler"]["inputs"]["steps"], 30)
         self.assertEqual(workflow["scheduler"]["inputs"]["model"], ["spectrum", 0])
-        self.assertEqual(workflow["guider"]["inputs"]["model"], ["spectrum", 0])
+        self.assertEqual(workflow["guider"]["inputs"]["model"], ["preview", 0])
 
     def test_optional_style_lora_is_chained_after_turbo(self):
         configured = ({
@@ -334,7 +346,7 @@ class WorkflowTests(unittest.TestCase):
             },
         })
         self.assertEqual(workflow["scheduler"]["inputs"]["model"], ["style_lora_0", 0])
-        self.assertEqual(workflow["guider"]["inputs"]["model"], ["style_lora_0", 0])
+        self.assertEqual(workflow["guider"]["inputs"]["model"], ["preview", 0])
 
 
 if __name__ == "__main__":

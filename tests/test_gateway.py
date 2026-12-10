@@ -1,3 +1,4 @@
+import base64
 import json
 import shutil
 import tempfile
@@ -242,6 +243,36 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(video.status_code, 200)
         self.assertEqual(video.headers["content-type"], "video/mp4")
         self.assertEqual(video.content, b"fake-mp4")
+
+    def test_sampling_preview_is_served_by_step_and_removed_with_the_job(self):
+        job = self.submit()
+        job_id = job["id"]
+        self.assertEqual(self.client.get(f"/api/jobs/{job_id}/preview").status_code, 404)
+        self.progress.values[f"{job_id}:preview"] = {
+            "data": base64.b64encode(b"mp4-bytes").decode("ascii"),
+            "mime": "video/mp4",
+            "step": 2,
+            "total": 4,
+        }
+        self.progress.values[job_id] = {
+            "phase": "sampling",
+            "message": "Generating video and audio",
+            "updated_at": "now",
+            "preview": {"mime": "video/mp4", "step": 2, "total": 4},
+        }
+
+        status = self.client.get(f"/api/jobs/{job_id}").json()
+        self.assertEqual(
+            status["progress"]["preview"]["url"],
+            f"/api/jobs/{job_id}/preview?step=2",
+        )
+        preview = self.client.get(status["progress"]["preview"]["url"])
+        self.assertEqual(preview.status_code, 200)
+        self.assertEqual(preview.headers["content-type"], "video/mp4")
+        self.assertEqual(preview.content, b"mp4-bytes")
+
+        self.assertEqual(self.client.delete(f"/api/jobs/{job_id}").status_code, 204)
+        self.assertNotIn(f"{job_id}:preview", self.progress.values)
 
     def test_delete_cancels_pending_call_and_removes_job(self):
         job_id = self.submit()["id"]

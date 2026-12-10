@@ -58,6 +58,30 @@ class ComfyStartupTests(unittest.TestCase):
 
         self.assertEqual(outputs, {"video": {"files": []}})
         self.assertEqual(socket.recv.call_count, 2)
+
+    @patch("minimax_h3.comfy.urllib.request.urlopen")
+    def test_kj_previews_without_prompt_id_reach_the_handler(self, urlopen):
+        preview = {"node_id": "preview", "step": 1, "image": "AAAA", "mime": "video/mp4"}
+        socket = MagicMock()
+        socket.recv.side_effect = [
+            json.dumps({"type": "kj_preview_override", "data": preview}),
+            json.dumps({"type": "executing", "data": {"node": "x"}}),
+            json.dumps({"type": "execution_success", "data": {"prompt_id": "prompt-1"}}),
+        ]
+        websocket_module = types.SimpleNamespace(
+            WebSocketTimeoutException=TimeoutError,
+            create_connection=MagicMock(return_value=socket),
+        )
+        urlopen.side_effect = [
+            Response({"prompt_id": "prompt-1"}),
+            Response({"prompt-1": {"outputs": {}}}),
+        ]
+        events = []
+
+        with patch.dict(sys.modules, {"websocket": websocket_module}):
+            submit_and_watch({"node": {}}, on_event=lambda event, data: events.append(event))
+
+        self.assertEqual(events, ["kj_preview_override", "execution_success"])
         socket.close.assert_called_once_with()
 
     @patch("minimax_h3.comfy.time.monotonic")

@@ -1,6 +1,6 @@
 import unittest
 
-from minimax_h3.progress import progress_from_comfy_event
+from minimax_h3.progress import preview_from_comfy_event, progress_from_comfy_event
 
 
 class ProgressTests(unittest.TestCase):
@@ -34,6 +34,18 @@ class ProgressTests(unittest.TestCase):
             )
         )
         self.assertIsNone(progress_from_comfy_event("executing", {"node": "noise"}))
+
+    def test_kj_previews_skip_the_noise_frame(self):
+        data = {"node_id": "preview", "image": "AAAA", "mime": "video/mp4", "total": 4}
+        self.assertIsNone(preview_from_comfy_event("kj_preview_override", {**data, "step": 0}))
+        self.assertEqual(
+            preview_from_comfy_event("kj_preview_override", {**data, "step": 2}),
+            {"data": "AAAA", "mime": "video/mp4", "step": 2, "total": 4},
+        )
+        self.assertIsNone(
+            preview_from_comfy_event("kj_preview_override", {**data, "step": 2, "mime": "text/html"})
+        )
+        self.assertIsNone(preview_from_comfy_event("executing", {**data, "step": 2}))
 
 
 if __name__ == "__main__":

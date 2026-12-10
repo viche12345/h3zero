@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { groupJobs } from "../lib/jobs";
 import { profileLabel } from "../lib/sampling";
 import { useGeneratedVideoUrl } from "../hooks/useGeneratedVideoUrl";
-import type { Job } from "../types";
+import type { Job, JobPreview } from "../types";
 import { RemixIcon } from "./icons";
 import { GenerationSettingsDialog } from "./GenerationSettingsDialog";
 
@@ -62,6 +62,14 @@ function FullscreenVideo({ job, autoplayEnabled, onPlaybackReady, onClose }: { j
       </div>
     </motion.div>
   );
+}
+
+function SamplingPreview({ preview }: { preview: JobPreview }) {
+  const className = "absolute inset-0 size-full object-cover";
+  // Each step has its own URL, so keying on it swaps in the newest clip.
+  return preview.mime.startsWith("video/")
+    ? <video key={preview.url} src={preview.url} className={className} autoPlay muted loop playsInline aria-label="Sampling preview" />
+    : <img key={preview.url} src={preview.url} className={className} alt="Sampling preview" />;
 }
 
 function JobCard({ job, autoplayEnabled, onPlaybackReady, favoritePending, onFavorite, onRemix, onDelete, onCancel, onView, onSettings }: {
@@ -125,7 +133,7 @@ function JobCard({ job, autoplayEnabled, onPlaybackReady, favoritePending, onFav
       ) : (
         <div className="absolute inset-0 flex items-center justify-center overflow-hidden bg-[#151515]">
           <div className="absolute inset-0 opacity-70 [background:radial-gradient(circle_at_20%_10%,rgba(68,170,255,.17),transparent_42%),linear-gradient(145deg,rgba(255,255,255,.025),transparent)]" />
-          {active ? <LoaderCircle size={24} className="relative animate-spin text-reelo-accent" /> : <AlertCircle size={22} className="relative text-white/24" />}
+          {active && job.progress?.preview ? <SamplingPreview preview={job.progress.preview} /> : active ? <LoaderCircle size={24} className="relative animate-spin text-reelo-accent" /> : <AlertCircle size={22} className="relative text-white/24" />}
         </div>
       )}
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import math
 import re
@@ -41,6 +42,7 @@ from minimax_h3.specs import (
     resolve_sampling_profile,
 )
 from minimax_h3.loras import resolve_lora_strengths
+from minimax_h3.progress import PREVIEW_MIME_TYPES
 from minimax_h3.workflow import validate_generation, validate_image_bytes
 from modal_services import favorites, jobs
 
@@ -565,10 +567,11 @@ def create_gateway(
     def delete_progress(job_id: str) -> None:
         if progress_store is None:
             return
-        try:
-            progress_store.pop(job_id)
-        except Exception:
-            pass
+        for key in (job_id, jobs.preview_key(job_id)):
+            try:
+                progress_store.pop(key)
+            except Exception:
+                pass
 
     def persist_status(job_id: str, status: str, **changes) -> dict:
         record = jobs.update_job(job_id, root=root, status=status, **changes)
@@ -1009,6 +1012,26 @@ def create_gateway(
         if record is None:
             raise HTTPException(status_code=404, detail="job not found")
         return jobs.public_job(record, get_progress(job_id))
+
+    @api.get("/api/jobs/{job_id}/preview")
+    def get_preview(job_id: str):
+        try:
+            jobs.validate_job_id(job_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail="job not found") from exc
+        preview = get_progress(jobs.preview_key(job_id))
+        if not isinstance(preview, dict) or preview.get("mime") not in PREVIEW_MIME_TYPES:
+            raise HTTPException(status_code=404, detail="no preview yet")
+        try:
+            content = base64.b64decode(preview["data"], validate=True)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise HTTPException(status_code=404, detail="no preview yet") from exc
+        # URLs carry ?step=N, so each step's bytes can be cached briefly.
+        return Response(
+            content,
+            media_type=preview["mime"],
+            headers={"Cache-Control": "private, max-age=300"},
+        )
 
     @api.get("/api/jobs/{job_id}/video")
     def get_video(job_id: str):

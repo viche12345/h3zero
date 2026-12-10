@@ -48,6 +48,12 @@ class ModalServiceDefinitionTests(unittest.TestCase):
             source,
         )
         self.assertIn("ComfyUI-Spectrum-MiniMax-H3", source)
+        self.assertIn(
+            'KJNODES_COMMIT = "2a64f592a9b27166642527dd42f759bc73431286"',
+            source,
+        )
+        self.assertIn('PREVIEW_TAE_REVISION = "9a16ba2"', source)
+        self.assertIn('"vae_approx",', source)
         self.assertNotIn("SageAttention", source)
         self.assertIn('"loras",', source)
 

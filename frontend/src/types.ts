@@ -185,6 +185,13 @@ export interface JobProgress {
   message: string;
   updatedAt: number;
   percent?: number;
+  preview?: JobPreview;
+}
+
+export interface JobPreview {
+  url: string;
+  mime: string;
+  step: number;
 }
 
 export interface FavoriteAsset {

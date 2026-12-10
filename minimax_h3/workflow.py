@@ -24,6 +24,10 @@ REFERENCE_CONDITIONING_DIFFUSION_MODEL = FRAME_DIFFUSION_MODEL
 TEXT_ENCODER = "qwen3vl_32b_minimax_h3_int8_convrot.safetensors"
 VIDEO_VAE = "minimax_h3_video_vae_fp16.safetensors"
 AUDIO_VAE = "minimax_h3_audio_vae_fp32.safetensors"
+PREVIEW_TAE = "taeh3.safetensors"
+PREVIEW_FRAMES = 124
+PREVIEW_FPS = 12
+PREVIEW_MAX_RESOLUTION = 512
 VALID_REF_IMAGE_SIZES = {"match", "max"}
 
 
@@ -145,6 +149,19 @@ def _common_workflow(
             },
         }
         model_reference = ["spectrum", 0]
+    # Live animated previews: the wrapper only patches the sampling callback.
+    accelerator_nodes["preview"] = {
+        "class_type": "ModelPreviewOverrideKJ",
+        "inputs": {
+            "model": model_reference,
+            "max_resolution": PREVIEW_MAX_RESOLUTION,
+            "jpeg_quality": 80,
+            "suppress_default_preview": True,
+            "preview_frames": PREVIEW_FRAMES,
+            "preview_fps": PREVIEW_FPS,
+            "tiny_vae": PREVIEW_TAE,
+        },
+    }
     workflow = {
         "model": {
             "class_type": "UNETLoader",
@@ -190,7 +207,7 @@ def _common_workflow(
         "guider": {
             "class_type": "BasicGuider",
             "inputs": {
-                "model": model_reference,
+                "model": ["preview", 0],
                 "conditioning": ["conditioning", 0],
             },
         },

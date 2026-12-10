@@ -17,6 +17,11 @@ TOMBSTONE_RETENTION_SECONDS = 7 * 24 * 60 * 60
 _JOB_ID = re.compile(r"^[a-f0-9]{32}$")
 
 
+def preview_key(job_id: str) -> str:
+    """Progress-store key for a job's latest sampling preview."""
+    return f"{job_id}:preview"
+
+
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
@@ -242,6 +247,17 @@ def cleanup_stale_jobs(
     return {"removed_job_ids": removed, "pruned_tombstones": pruned_tombstones}
 
 
+def _public_progress(job_id: str, progress: dict | None) -> dict | None:
+    preview = (progress or {}).get("preview")
+    if not isinstance(preview, dict):
+        return progress
+    step = preview.get("step")
+    return {
+        **progress,
+        "preview": {**preview, "url": f"/api/jobs/{job_id}/preview?step={step}"},
+    }
+
+
 def public_job(record: dict, progress: dict | None = None) -> dict:
     """Return the stable browser-facing job representation."""
     job_id = validate_job_id(str(record["id"]))
@@ -260,7 +276,7 @@ def public_job(record: dict, progress: dict | None = None) -> dict:
         "request": request,
         "result": result,
         "error": record.get("error"),
-        "progress": progress or record.get("progress"),
+        "progress": _public_progress(job_id, progress or record.get("progress")),
         "status_url": f"/api/jobs/{job_id}",
         "video_url": video_url,
     }

@@ -19,6 +19,7 @@ WEBSOCKET_TIMEOUT_SECONDS = 15
 STALL_TIMEOUT_SECONDS = 5 * 60
 WORKFLOW_TIMEOUT_SECONDS = 45 * 60
 PROMPT_MISSING_TIMEOUT_SECONDS = 60
+PREVIEW_EVENT = "kj_preview_override"
 
 
 class ComfyWorkflowStalled(TimeoutError):
@@ -232,9 +233,10 @@ def submit_and_watch(
                 continue
             message = json.loads(raw)
             data = message.get("data") or {}
-            if data.get("prompt_id") != prompt_id:
-                continue
             message_type = str(message.get("type") or "")
+            # KJ previews carry no prompt_id; this socket's client only runs one prompt.
+            if data.get("prompt_id") != prompt_id and message_type != PREVIEW_EVENT:
+                continue
             last_progress_at = time.monotonic()
             missing_since = None
             if on_event:

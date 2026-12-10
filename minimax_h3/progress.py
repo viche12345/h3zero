@@ -38,3 +38,24 @@ def progress_from_comfy_event(event: str, data: dict) -> dict | None:
     if node in {"create_video", "save_video"}:
         return {"phase": "saving", "message": "Muxing and saving the MP4"}
     return None
+
+
+PREVIEW_MIME_TYPES = {"video/mp4", "image/webp", "image/jpeg"}
+
+
+def preview_from_comfy_event(event: str, data: dict) -> dict | None:
+    """Return a sampled KJ preview; the step-0 noise frame is skipped."""
+    if event != "kj_preview_override":
+        return None
+    image, mime, step = data.get("image"), data.get("mime"), data.get("step")
+    if not isinstance(image, str) or mime not in PREVIEW_MIME_TYPES:
+        return None
+    if not isinstance(step, int) or step < 1:
+        return None
+    total = data.get("total")
+    return {
+        "data": image,
+        "mime": mime,
+        "step": step,
+        "total": total if isinstance(total, int) else None,
+    }
